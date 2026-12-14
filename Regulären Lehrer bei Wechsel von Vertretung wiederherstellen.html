@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schoolplaner – Stundenplan, Noten & Unterrichtstagebuch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar for clean iPad & Desktop feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .tab-active {
+      background-color: #eef2ff;
+      color: #4338ca;
+      font-weight: 600;
+    }
+    .tab-active svg {
+      color: #4f46e5;
+    }
+    /* Swipe-Karten für Schüler-Anwesenheit (Touch & Maus) */
+    .swipe-card-front {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: pan-y;
+      user-select: none;
+    }
+    .swipe-card-front.dragging {
+      transition: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col lg:flex-row selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Benachrichtigung -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile / Tablet Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-slate-900 text-base leading-tight">Schoolplaner</h1>
+        <p id="mobile-header-date" class="text-xs text-slate-500">Heute</p>
+      </div>
+    </div>
+    <button onclick="openDataModal()" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Daten & Backup">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- Desktop / iPad Landscape Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-72 bg-white border-r border-slate-200 min-h-screen sticky top-0 h-screen justify-between p-5 shrink-0">
+    <div>
+      <!-- Brand -->
+      <div class="flex items-center gap-3 px-2 mb-7">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-xl text-slate-900 tracking-tight">Schoolplaner</h1>
+          <p class="text-xs text-slate-500 font-medium">Dein digitaler Schulalltag</p>
+        </div>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="space-y-1.5" id="desktop-nav">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+          <span>Heute & Übersicht</span>
+        </button>
+        <button onclick="switchTab('timetable')" data-tab="timetable" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+          <span>Stundenplan</span>
+        </button>
+        <button onclick="switchTab('subjects')" data-tab="subjects" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+          <span>Fächer & Unterrichtsstoff</span>
+        </button>
+        <button onclick="switchTab('attendance')" data-tab="attendance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+          <span>Anwesenheit & Klasse</span>
+        </button>
+        <button onclick="switchTab('homework')" data-tab="homework" class="nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <div class="flex items-center gap-3">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Hausaufgaben</span>
+          </div>
+          <span id="sidebar-hw-badge" class="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('exams')" data-tab="exams" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5"/></svg>
+          <span>Klassenarbeiten & Noten</span>
+        </button>
+        <button onclick="switchTab('holidays')" data-tab="holidays" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm text-slate-600 hover:bg-slate-100 transition text-left">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+          <span>Ferien & Termine</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Sidebar Footer: Backup / Reset -->
+    <div class="pt-4 border-t border-slate-200 space-y-2">
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+          <span>Notenschnitt gesamt</span>
+          <span id="sidebar-avg-grade" class="font-bold text-indigo-600 text-sm">–</span>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span>Eigene Fehltage</span>
+          <span id="sidebar-sick-days" class="font-semibold text-slate-700">0</span>
+        </div>
+      </div>
+      <button onclick="openDataModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+        <span>Daten sichern / zurücksetzen</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 min-w-0 pb-24 lg:pb-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- ==================== TAB 1: DASHBOARD / HEUTE ==================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <!-- Top Banner: Datum & Tagesstatus -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span id="dash-day-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Schultag</span>
+                <span id="dash-holiday-badge" class="hidden inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Ferien</span>
+                <span id="dash-sick-badge" class="hidden inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Krank gemeldet</span>
+              </div>
+              <h2 id="dash-date-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Montag, 14. Dezember 2026</h2>
+              <p id="dash-subtitle" class="text-sm text-slate-500 mt-1">Hier ist dein aktueller Überblick für den gewählten Tag.</p>
+            </div>
+
+            <!-- Datumsauswahl & Schnellnavigation -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="changeSelectedDate(-1)" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition" title="Vorheriger Tag">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+              </button>
+              <input type="date" id="dash-date-picker" onchange="setSelectedDate(this.value)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button onclick="changeSelectedDate(1)" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition" title="Nächster Tag">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+              </button>
+              <button onclick="resetToToday()" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Heute</button>
+            </div>
+          </div>
+
+          <!-- Status-Steuerung: Bin ich heute da oder krank? -->
+          <div class="mt-5 pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-semibold text-slate-700">Mein Status an diesem Tag:</span>
+              <div class="inline-flex rounded-xl bg-slate-100 p-1">
+                <button id="btn-status-present" onclick="toggleMyStatusForSelectedDate(false)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+                  ✅ Anwesend
+                </button>
+                <button id="btn-status-sick" onclick="toggleMyStatusForSelectedDate(true)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+                  🤒 Krank / Fehlend
+                </button>
+              </div>
+            </div>
+            <div id="dash-sick-reason-box" class="hidden flex items-center gap-2 flex-1 max-w-md">
+              <input type="text" id="dash-sick-reason-input" onchange="updateSickReasonForSelectedDate(this.value)" placeholder="Grund eintragen (z.B. Erkältung, Arzttermin)..." class="w-full px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50/50 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Haupt-Grid: Heutiger Stundenplan + Rechte Spalte (Hausaufgaben, Klassenarbeiten, Klassenkameraden) -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <!-- Linke 2 Spalten: Heutige Stunden -->
+          <div class="xl:col-span-2 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold text-slate-900">Heutige Stunden & Unterrichtsstoff</h3>
+              <button onclick="switchTab('timetable')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Stundenplan bearbeiten →</button>
+            </div>
+            <div id="dash-lessons-list" class="space-y-3">
+              <!-- Wird dynamisch befüllt -->
+            </div>
+          </div>
+
+          <!-- Rechte Spalte: Schnellübersicht -->
+          <div class="space-y-6">
+            <!-- Anwesenheit Klassenkameraden heute -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-base">Klassenkameraden heute</h3>
+                <button onclick="switchTab('attendance')" class="text-xs font-semibold text-indigo-600 hover:underline">Verwalten</button>
+              </div>
+              <p class="text-xs text-slate-500 mb-3">Tippe auf einen Namen, um Anwesenheit / Fehlen für diesen Tag umzuschalten:</p>
+              <div id="dash-classmates-pills" class="flex flex-wrap gap-2">
+                <!-- Dynamisch -->
+              </div>
+            </div>
+
+            <!-- Nächste Klassenarbeiten -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-base">Anstehende Klassenarbeiten</h3>
+                <button onclick="switchTab('exams')" class="text-xs font-semibold text-indigo-600 hover:underline">Alle</button>
+              </div>
+              <div id="dash-upcoming-exams" class="space-y-2.5">
+                <!-- Dynamisch -->
+              </div>
+            </div>
+
+            <!-- Offene Hausaufgaben -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-slate-900 text-base">Offene Hausaufgaben</h3>
+                <button onclick="switchTab('homework')" class="text-xs font-semibold text-indigo-600 hover:underline">Alle</button>
+              </div>
+              <div id="dash-open-homework" class="space-y-2.5">
+                <!-- Dynamisch -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: STUNDENPLAN ==================== -->
+      <section id="view-timetable" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Wochenstundenplan</h2>
+            <p class="text-sm text-slate-500">Tippe auf ein Feld, um ein Fach zuzuweisen, Vertretung/Entfall einzutragen oder Unterrichtsstoff zu notieren.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openScheduleTimesModal()" class="px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-sm font-semibold text-indigo-700 shadow-xs transition flex items-center gap-1.5">
+              <span>🕒 Unterrichtszeiten bearbeiten</span>
+            </button>
+            <button onclick="switchTab('subjects')" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 shadow-xs transition">
+              + Fächer verwalten
+            </button>
+          </div>
+        </div>
+
+        <!-- Legende -->
+        <div class="flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 bg-white px-4 py-3 rounded-xl border border-slate-200">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="font-semibold text-slate-800">Status-Legende:</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Regulär</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Vertretung</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Entfall</span>
+          </div>
+          <div id="timetable-subject-legend" class="flex flex-wrap items-center gap-2">
+            <!-- Fach-Farben dynamisch -->
+          </div>
+        </div>
+
+        <!-- Stundenplan Tabelle (Horizontal scrollbar auf kleinen Screens, perfekt auf iPad) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-3 w-20 text-center border-r border-slate-200">Std.</th>
+                  <th class="py-3.5 px-3 w-1/5 border-r border-slate-200">Montag</th>
+                  <th class="py-3.5 px-3 w-1/5 border-r border-slate-200">Dienstag</th>
+                  <th class="py-3.5 px-3 w-1/5 border-r border-slate-200">Mittwoch</th>
+                  <th class="py-3.5 px-3 w-1/5 border-r border-slate-200">Donnerstag</th>
+                  <th class="py-3.5 px-3 w-1/5">Freitag</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-grid-body" class="divide-y divide-slate-200">
+                <!-- 10 Stunden Zeilen per JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: FÄCHER & UNTERRICHTSSTOFF ==================== -->
+      <section id="view-subjects" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Fächer, Lehrer & Unterrichtsstoff</h2>
+            <p class="text-sm text-slate-500">Verwalte deine Fächer mit Raum & Lehrkraft und dokumentiere, was in den Stunden gemacht wurde.</p>
+          </div>
+          <button onclick="openSubjectModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 self-start">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            <span>Neues Fach anlegen</span>
+          </button>
+        </div>
+
+        <!-- Fächer-Karten Grid -->
+        <div id="subjects-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <!-- Dynamisch -->
+        </div>
+
+        <!-- Unterrichtstagebuch / Protokoll ("Was wir gemacht haben") -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Unterrichtstagebuch – Was wurde gemacht?</h3>
+              <p class="text-xs text-slate-500">Alle Einträge zu Unterrichtsinhalten, Vertretungen und Anwesenheit pro Fach.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="log-filter-subject" onchange="renderLessonLogs()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-slate-50">
+                <option value="all">Alle Fächer</option>
+              </select>
+              <button onclick="openLogModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                + Eintrag hinzufügen
+              </button>
+            </div>
+          </div>
+
+          <div id="lesson-logs-list" class="space-y-3">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: ANWESENHEIT & KLASSE ==================== -->
+      <section id="view-attendance" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Anwesenheit & Klassenkameraden</h2>
+            <p class="text-sm text-slate-500">Behalte eigene Fehltage im Blick und verwalte deine Klassenkameraden.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Linke Spalte: Eigene Krankheitstage / Fehltage -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <h3 class="text-lg font-bold text-slate-900">Eigene Krankheits- & Fehltage</h3>
+            <form onsubmit="addOwnAbsence(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <input type="date" id="own-absence-date" required class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium" />
+              <input type="text" id="own-absence-reason" placeholder="Grund (z.B. Grippe)" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+              <button type="submit" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+                + Fehltag eintragen
+              </button>
+            </form>
+            <div id="own-absences-list" class="space-y-2 max-h-96 overflow-y-auto">
+              <!-- Dynamisch -->
+            </div>
+          </div>
+
+          <!-- Rechte Spalte: Klassenkameraden verwalten & Wisch-Anwesenheit -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Klassenkameraden</h3>
+              <p class="text-[11px] text-slate-500">Karte nach <strong>links oder rechts wischen/ziehen</strong> für „Fehlt“, „Zu spät“ & „Abgemeldet“</p>
+            </div>
+            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Datum: <strong id="att-selected-date-label"></strong></span>
+          </div>
+
+          <!-- Tagesstatistik Pills -->
+          <div id="att-summary-bar" class="grid grid-cols-4 gap-2 text-center">
+            <!-- Dynamisch: Anwesend / Fehlt / Zu spät / Abgemeldet -->
+          </div>
+              <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Datum: <strong id="att-selected-date-label"></strong></span>
+            </div>
+
+            <!-- Tagesstatistik Pills -->
+            <div id="att-summary-bar" class="grid grid-cols-3 gap-2 text-center">
+              <!-- Dynamisch: Anwesend / Fehlt / Zu spät -->
+            </div>
+
+            <form onsubmit="addClassmate(event)" class="flex flex-col sm:flex-row gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <input type="text" id="classmate-name-input" required placeholder="Schüler-Name (z.B. Lukas M.)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+              <input type="text" id="classmate-note-input" placeholder="Notiz (optional)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0">
+                + Hinzufügen
+              </button>
+            </form>
+
+            <div id="classmates-list" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5">
+              <!-- Dynamisch mit Swipe-Karten -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: HAUSAUFGABEN ==================== -->
+      <section id="view-homework" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Hausaufgaben</h2>
+            <p class="text-sm text-slate-500">Alle Aufgaben nach Fächern und Abgabedatum sortiert.</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 self-start">
+            <button onclick="setHomeworkFilter('open')" id="hw-filter-open" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 transition">Offen</button>
+            <button onclick="setHomeworkFilter('done')" id="hw-filter-done" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Erledigt</button>
+            <button onclick="setHomeworkFilter('all')" id="hw-filter-all" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">Alle</button>
+          </div>
+        </div>
+
+        <!-- Neue Hausaufgabe Formular -->
+        <form onsubmit="addHomework(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select id="hw-subject-select" required class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800">
+            <!-- Fächer -->
+          </select>
+          <input type="text" id="hw-title-input" required placeholder="Was ist zu tun? (z.B. S. 42 Nr. 1–4)" class="lg:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800" />
+          <input type="date" id="hw-due-input" required class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-800" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            + Aufgabe speichern
+          </button>
+        </form>
+
+        <!-- Aufgabenliste -->
+        <div id="homework-list" class="space-y-3">
+          <!-- Dynamisch -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 6: KLASSENARBEITEN & NOTEN ==================== -->
+      <section id="view-exams" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Klassenarbeiten & Noten</h2>
+            <p class="text-sm text-slate-500">Plane bevorstehende Arbeiten und verfolge deinen Notendurchschnitt pro Fach.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openExamModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+              + Klassenarbeit / Note eintragen
+            </button>
+          </div>
+        </div>
+
+        <!-- Notenschnitt-Karten pro Fach -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-900 text-base">Notendurchschnitt nach Fächern</h3>
+            <span class="text-sm font-bold text-indigo-600">Gesamt: <span id="exams-overall-avg">–</span></span>
+          </div>
+          <div id="grades-summary-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+
+        <!-- Liste aller Klassenarbeiten & Noten -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h3 class="font-bold text-slate-900 text-base">Alle Prüfungen, Tests & Noten</h3>
+          <div id="exams-list" class="space-y-3">
+            <!-- Dynamisch -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 7: FERIEN & TERMINE ==================== -->
+      <section id="view-holidays" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Ferien & Schulfreie Tage</h2>
+            <p class="text-sm text-slate-500">Trage deine Schulferien oder bewegliche Ferientage ein. Sie werden auf dem Dashboard automatisch angezeigt.</p>
+          </div>
+        </div>
+
+        <!-- Ferien hinzufügen Formular -->
+        <form onsubmit="addHoliday(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input type="text" id="holiday-name-input" required placeholder="Bezeichnung (z.B. Weihnachtsferien)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Startdatum</label>
+            <input type="date" id="holiday-start-input" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Enddatum</label>
+            <input type="date" id="holiday-end-input" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition">
+              + Ferien speichern
+            </button>
+          </div>
+        </form>
+
+        <!-- Ferien Liste -->
+        <div id="holidays-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Dynamisch -->
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Mobile / iPad Portrait Bottom Navigation Bar -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 flex justify-around items-center">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+      <span>Heute</span>
+    </button>
+    <button onclick="switchTab('timetable')" data-tab="timetable" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+      <span>Plan</span>
+    </button>
+    <button onclick="switchTab('subjects')" data-tab="subjects" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+      <span>Fächer</span>
+    </button>
+    <button onclick="switchTab('attendance')" data-tab="attendance" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+      <span>Klasse</span>
+    </button>
+    <button onclick="switchTab('homework')" data-tab="homework" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span>Aufgaben</span>
+    </button>
+    <button onclick="switchTab('exams')" data-tab="exams" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342"/></svg>
+      <span>Noten</span>
+    </button>
+    <button onclick="switchTab('holidays')" data-tab="holidays" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] text-slate-500">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/></svg>
+      <span>Ferien</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal 1: Stundenplan-Slot & Unterrichtsstoff bearbeiten -->
+  <div id="slot-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="slot-modal-title" class="text-lg font-bold text-slate-900">Montag – 1. Stunde</h3>
+          <p class="text-xs text-slate-500">Fach, Status (Vertretung/Entfall) & Unterrichtsstoff festlegen</p>
+        </div>
+        <button onclick="closeModal('slot-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+
+      <form id="slot-form" onsubmit="saveSlotModal(event)" class="space-y-4">
+        <input type="hidden" id="slot-day-index" />
+        <input type="hidden" id="slot-period-index" />
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Fach auswählen</label>
+          <select id="slot-subject-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium">
+            <option value="">– Freistunde / Kein Fach –</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Stunden-Status</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="slotStatus" value="regular" onchange="toggleSubFields()" class="peer sr-only" checked />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700">Regulär</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="slotStatus" value="substitution" onchange="toggleSubFields()" class="peer sr-only" />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700">Vertretung</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="slotStatus" value="cancelled" onchange="toggleSubFields()" class="peer sr-only" />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-700">Entfall</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Vertretungs-Details -->
+        <div id="slot-sub-fields" class="hidden bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-3">
+          <p class="text-xs font-bold text-amber-800">Vertretungs-Infos</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-amber-900 mb-1">Vertretungslehrer</label>
+              <input type="text" id="slot-sub-teacher" placeholder="z.B. Herr Weber" class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-amber-900 mb-1">Anderer Raum</label>
+              <input type="text" id="slot-sub-room" placeholder="z.B. B204" class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-amber-900 mb-1">Vertretungsfach / Hinweis</label>
+            <input type="text" id="slot-sub-note" placeholder="z.B. Stillarbeit oder Fach Physik" class="w-full px-3 py-2 rounded-lg border border-amber-200 bg-white text-xs" />
+          </div>
+        </div>
+
+        <!-- Direkt Unterrichtsstoff für das ausgewählte Datum protokollieren -->
+        <div class="border-t border-slate-100 pt-3">
+          <label class="block text-xs font-bold text-slate-700 mb-1">
+            Was wurde in der Stunde gemacht? <span class="font-normal text-slate-400">(für <span id="slot-log-date-hint"></span>)</span>
+          </label>
+          <textarea id="slot-topic-input" rows="3" placeholder="Thema, Buchseiten, Arbeitsblätter oder wichtige Hinweise notieren..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('slot-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Fach hinzufügen / bearbeiten -->
+  <div id="subject-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="subject-modal-title" class="text-lg font-bold text-slate-900">Neues Fach anlegen</h3>
+        <button onclick="closeModal('subject-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveSubjectModal(event)" class="space-y-4">
+        <input type="hidden" id="subject-edit-id" />
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fachname *</label>
+            <input type="text" id="subject-name-input" required placeholder="z.B. Mathematik" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kürzel *</label>
+            <input type="text" id="subject-short-input" required maxlength="5" placeholder="MA" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm uppercase" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Lehrer / Lehrerin</label>
+            <input type="text" id="subject-teacher-input" placeholder="z.B. Frau Schneider" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Standard-Raum</label>
+            <input type="text" id="subject-room-input" placeholder="z.B. R 204" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Farbe wählen</label>
+          <div id="subject-color-picker" class="flex flex-wrap gap-2">
+            <!-- Farbkreise per JS -->
+          </div>
+          <input type="hidden" id="subject-color-input" value="indigo" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('subject-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Fach speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Unterrichtsprotokoll Eintrag ("Was wurde gemacht") -->
+  <div id="log-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">Unterrichtsstoff eintragen</h3>
+        <button onclick="closeModal('log-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveLogModal(event)" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fach *</label>
+            <select id="log-subject-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Datum *</label>
+            <input type="date" id="log-date-input" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Stundenart</label>
+          <select id="log-type-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+            <option value="regular">Regulärer Unterricht</option>
+            <option value="substitution">Vertretungsstunde</option>
+            <option value="cancelled">Entfall</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Was haben wir gemacht? *</label>
+          <textarea id="log-content-input" required rows="3" placeholder="Thema der Stunde, Aufgaben, Tafelbild, Merksätze..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Wer hat in dieser Stunde gefehlt? (optional)</label>
+          <div id="log-absent-classmates" class="flex flex-wrap gap-1.5 pt-1">
+            <!-- Checkbox-Pills der Klassenkameraden -->
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('log-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Eintrag speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4: Klassenarbeit / Note eintragen -->
+  <div id="exam-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="exam-modal-title" class="text-lg font-bold text-slate-900">Klassenarbeit / Note eintragen</h3>
+        <button onclick="closeModal('exam-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveExamModal(event)" class="space-y-4">
+        <input type="hidden" id="exam-edit-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Fach *</label>
+            <select id="exam-subject-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Art *</label>
+            <select id="exam-type-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm">
+              <option value="Klassenarbeit">Klassenarbeit</option>
+              <option value="Test / HÜ">Test / HÜ</option>
+              <option value="Mündlich">Mündliche Note</option>
+              <option value="Referat / Projekt">Referat / Projekt</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Thema / Titel *</label>
+          <input type="text" id="exam-topic-input" required placeholder="z.B. Quadratische Funktionen" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Datum *</label>
+            <input type="date" id="exam-date-input" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Note (optional, 1.0–6.0)</label>
+            <input type="number" step="0.1" min="1" max="6" id="exam-grade-input" placeholder="z.B. 2.0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('exam-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 5: Daten Export / Import / Reset -->
+  <div id="data-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-900">Daten & Backup verwalten</h3>
+        <button onclick="closeModal('data-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Alle deine Einträge werden automatisch lokal in deinem Browser gespeichert. Hier kannst du deine Daten als JSON-Datei sichern (z.B. zum Übertragen zwischen Windows-PC und iPad) oder zurücksetzen.
+      </p>
+
+      <!-- Google Drive Kopplung -->
+      <div class="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-sky-950 flex items-center gap-1.5">☁️ Google Drive Sync</span>
+          <span id="gdrive-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Nicht verbunden</span>
+        </div>
+        <p class="text-[11px] text-sky-800 leading-relaxed">
+          Hinweis: Bei lokalen Dateien (<code class="font-mono">file://</code>) oder unregistrierten Adressen blockiert Google oft die direkte Anmeldung (<em>„Zugriff blockiert: Autorisierungsfehler“</em>). Nutze im Fehlerfall einfach den <strong>JSON-Export/Import</strong> und lege die Datei in deinem Google Drive ab.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="connectGoogleDrive()" class="flex-1 py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition">
+            Mit Google Drive verbinden
+          </button>
+          <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 text-xs font-semibold transition flex items-center">
+            Drive öffnen ↗
+          </a>
+        </div>
+        <div id="gdrive-error-hint" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800 leading-relaxed"></div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="gdrive-upload-btn" onclick="uploadBackupToDrive()" disabled class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold transition">
+            ⬆ In Drive sichern
+          </button>
+          <button type="button" id="gdrive-download-btn" onclick="downloadBackupFromDrive()" disabled class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold transition">
+            ⬇ Aus Drive laden
+          </button>
+        </div>
+      </div>
+
+      <!-- Ordner-Link für automatisches Backup-Laden -->
+      <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">📁 Ordner-Link (Auto-Laden)</span>
+          <span id="folder-auto-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Aus</span>
+        </div>
+        <p class="text-[11px] text-indigo-800 leading-relaxed">
+          Füge den Link zu deinem Cloud-/Drive-Ordner ein. Beim Start der App wird automatisch versucht, das neueste Backup von dort zu laden (und du kannst den Ordner jederzeit direkt öffnen).
+        </p>
+        <div class="flex gap-2">
+          <input type="url" id="backup-folder-url-input" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" onclick="saveBackupFolderLink()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shrink-0">
+            Speichern
+          </button>
+        </div>
+        <label class="flex items-center gap-2 text-[11px] font-semibold text-indigo-950 cursor-pointer">
+          <input type="checkbox" id="backup-folder-auto-checkbox" onchange="toggleBackupFolderAutoLoad(this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>Beim Start automatisch Backup aus diesem Ordner laden</span>
+        </label>
+        <div class="flex flex-wrap gap-2 pt-0.5">
+          <button type="button" onclick="loadBackupFromFolderLink(false)" class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-semibold transition">
+            ⟳ Jetzt aus Link laden
+          </button>
+          <a id="backup-folder-open-link" href="#" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 text-xs font-semibold transition flex items-center">
+            Ordner öffnen ↗
+          </a>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 pt-1">
+        <button onclick="exportData()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+          <span>⬇ Backup herunterladen (JSON)</span>
+        </button>
+        <label class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer">
+          <span>⬆ Backup-Datei wiederherstellen</span>
+          <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+        </label>
+        <div class="pt-3 border-t border-slate-100 flex flex-col gap-2">
+          <button onclick="resetToDemoData()" class="w-full py-2 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            Beispieldaten neu laden
+          </button>
+          <button onclick="clearAllData()" class="w-full py-2 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+            Komplett leeren (eigener Neustart)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Zu spät (Minuten eingeben) -->
+  <div id="late-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Verspätung eintragen</h3>
+          <p id="late-modal-student-name" class="text-xs text-amber-700 font-semibold">Schüler</p>
+        </div>
+        <button onclick="closeModal('late-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveLateMinutes(event)" class="space-y-4">
+        <input type="hidden" id="late-student-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">Schnellauswahl (Minuten)</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" onclick="setLateQuickMinutes(5)" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold">5 Min</button>
+            <button type="button" onclick="setLateQuickMinutes(10)" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold">10 Min</button>
+            <button type="button" onclick="setLateQuickMinutes(15)" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold">15 Min</button>
+            <button type="button" onclick="setLateQuickMinutes(20)" class="py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold">20 Min</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Wie viele Minuten zu spät?</label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="late-minutes-input" min="1" max="180" required value="5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <span class="text-sm font-semibold text-slate-500">Minuten</span>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('late-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 6a: Fehlt (Grund eingeben) -->
+  <div id="absent-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Fehlen eintragen</h3>
+          <p id="absent-modal-student-name" class="text-xs text-rose-700 font-semibold">Schüler</p>
+        </div>
+        <button onclick="closeModal('absent-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveAbsentReason(event)" class="space-y-4">
+        <input type="hidden" id="absent-student-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">Schnellauswahl Grund</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setAbsentQuickReason('Krank')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold">Krank</button>
+            <button type="button" onclick="setAbsentQuickReason('Arzttermin')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold">Arzttermin</button>
+            <button type="button" onclick="setAbsentQuickReason('Entschuldigt')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold">Entschuldigt</button>
+            <button type="button" onclick="setAbsentQuickReason('Unentschuldigt')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold">Unentschuldigt</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Grund (optional)</label>
+          <input type="text" id="absent-reason-input" placeholder="z.B. Erkältung, Familienangelegenheit..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('absent-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 6b: Abgemeldet ab Stunde X -->
+  <div id="dismissed-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Abmeldung ab Stunde</h3>
+          <p id="dismissed-modal-student-name" class="text-xs text-purple-700 font-semibold">Schüler</p>
+        </div>
+        <button onclick="closeModal('dismissed-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <form onsubmit="saveDismissedFromPeriod(event)" class="space-y-4">
+        <input type="hidden" id="dismissed-student-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-2">Ab welcher Stunde geht / fehlt die Person?</label>
+          <div id="dismissed-quick-periods" class="grid grid-cols-4 gap-2">
+            <!-- Dynamisch per JS -->
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Ab Stunde (Nummer)</label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="dismissed-period-input" min="1" max="20" required value="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500" />
+            <span class="text-sm font-semibold text-slate-500">. Stunde</span>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('dismissed-modal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-xs">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 7: Unterrichtszeiten & Pausen bearbeiten -->
+  <div id="schedule-times-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 max-h-[90vh] flex flex-col space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Unterrichtszeiten & Pausen</h3>
+          <p class="text-xs text-slate-500">Passe Uhrzeiten an oder füge weitere Stunden und Pausen hinzu.</p>
+        </div>
+        <button onclick="closeModal('schedule-times-modal')" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+
+      <div id="schedule-times-editor-list" class="space-y-2 overflow-y-auto flex-1 pr-1">
+        <!-- Zeilen für Stunden & Pausen -->
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 shrink-0">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="addScheduleSlotRow('lesson')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">+ Unterrichtsstunde</button>
+          <button type="button" onclick="addScheduleSlotRow('break')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold">+ Pause</button>
+          <button type="button" onclick="resetScheduleTimesToDefault()" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-medium">Standardzeiten</button>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('schedule-times-modal')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Abbrechen</button>
+          <button type="button" onclick="saveScheduleTimesModal()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Zeiten speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIK ==================== -->
+  <script>
+    // Farb-Definitionen für Fächer
+    const SUBJECT_COLORS = {
+      indigo:  { bg: 'bg-indigo-50',  border: 'border-indigo-200',  text: 'text-indigo-700',  dot: 'bg-indigo-500',  badge: 'bg-indigo-100 text-indigo-800' },
+      emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700', dot: 'bg-emerald-500', badge: 'bg-emerald-100 text-emerald-800' },
+      rose:    { bg: 'bg-rose-50',    border: 'border-rose-200',    text: 'text-rose-700',    dot: 'bg-rose-500',    badge: 'bg-rose-100 text-rose-800' },
+      amber:   { bg: 'bg-amber-50',   border: 'border-amber-200',   text: 'text-amber-700',   dot: 'bg-amber-500',   badge: 'bg-amber-100 text-amber-800' },
+      sky:     { bg: 'bg-sky-50',     border: 'border-sky-200',     text: 'text-sky-700',     dot: 'bg-sky-500',     badge: 'bg-sky-100 text-sky-800' },
+      purple:  { bg: 'bg-purple-50',  border: 'border-purple-200',  text: 'text-purple-700',  dot: 'bg-purple-500',  badge: 'bg-purple-100 text-purple-800' },
+      orange:  { bg: 'bg-orange-50',  border: 'border-orange-200',  text: 'text-orange-700',  dot: 'bg-orange-500',  badge: 'bg-orange-100 text-orange-800' },
+      teal:    { bg: 'bg-teal-50',    border: 'border-teal-200',    text: 'text-teal-700',    dot: 'bg-teal-500',    badge: 'bg-teal-100 text-teal-800' },
+    };
+
+    const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
+    const STORAGE_KEY = 'schoolplaner_data_v4';
+    const DEFAULT_GDRIVE_CLIENT_ID = '903764821590-schoolplaner-web-client.apps.googleusercontent.com';
+    const GDRIVE_BACKUP_FILENAME = 'schoolplaner-backup.json';
+    const GDRIVE_OAUTH_REDIRECT_URL = 'https://drive.google.com/drive/my-drive';
+    const BACKUP_FOLDER_PREF_KEY = 'schoolplaner_backup_folder_pref_v1';
+
+    let gdriveAccessToken = null;
+    let gdriveTokenClient = null;
+    let gdriveClientId = DEFAULT_GDRIVE_CLIENT_ID;
+    let backupFolderPref = loadBackupFolderPref();
+
+    function createDefaultScheduleSlots() {
+      return [
+        { id: 'p1', kind: 'lesson', label: '1. Std', start: '07:50', end: '08:35' },
+        { id: 'p2', kind: 'lesson', label: '2. Std', start: '08:35', end: '09:20' },
+        { id: 'b1', kind: 'break', label: 'Pause', start: '09:20', end: '09:40' },
+        { id: 'p3', kind: 'lesson', label: '3. Std', start: '09:40', end: '10:25' },
+        { id: 'p4', kind: 'lesson', label: '4. Std', start: '10:25', end: '11:10' },
+        { id: 'b2', kind: 'break', label: 'Pause', start: '11:10', end: '11:30' },
+        { id: 'p5', 'kind': 'lesson', label: '5. Std', start: '11:30', end: '12:15' },
+        { id: 'p6', kind: 'lesson', label: '6. Std', start: '12:15', end: '13:00' },
+        { id: 'b3', kind: 'break', label: 'Pause', start: '13:00', end: '13:15' },
+        { id: 'p7', kind: 'lesson', label: '7. Std', start: '13:15', end: '14:00' },
+        { id: 'p8', kind: 'lesson', label: '8. Std', start: '14:00', end: '14:45' },
+      ];
+    }
+
+    function createInitialDemoData() {
+      return {
+        scheduleSlots: createDefaultScheduleSlots(),
+        subjects: [
+          { id: 'sub-ft-lf4', name: 'E-FT-LF4', short: 'LF4', teacher: 'CM', room: 'B101', color: 'indigo' },
+          { id: 'sub-ft-lf1', name: 'E-FT-LF1', short: 'LF1', teacher: 'CM', room: 'B101 / A104', color: 'emerald' },
+          { id: 'sub-po', name: 'PO', short: 'PO', teacher: 'CM', room: 'B101', color: 'rose' },
+          { id: 'sub-fp-lf2', name: 'E-FP-LF2', short: 'LF2', teacher: 'OM', room: 'C004', color: 'sky' },
+          { id: 'sub-fp-lf1', name: 'E-FP-LF1', short: 'FP1', teacher: 'OM', room: 'C004', color: 'teal' },
+          { id: 'sub-en', name: 'EN', short: 'EN', teacher: 'CA', room: 'A104', color: 'amber' },
+          { id: 'sub-ft-lf2', name: 'E-FT-LF2', short: 'FT2', teacher: 'CM', room: 'A104', color: 'orange' },
+          { id: 'sub-beratung', name: 'E-Beratung', short: 'BER', teacher: 'CM', room: 'B101', color: 'purple' },
+        ],
+        timetable: {},
+        lessonLogs: [],
+        classmates: [],
+        classmateStatusByDate: {},
+        ownAbsences: [],
+        homework: [],
+        exams: [],
+        holidays: [],
+      };
+    }
+
+    function getLocalDateStr(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (!Array.isArray(parsed.scheduleSlots) || parsed.scheduleSlots.length === 0) {
+              parsed.scheduleSlots = createDefaultScheduleSlots();
+            }
+            if (!Array.isArray(parsed.subjects)) parsed.subjects = [];
+            if (!parsed.timetable || typeof parsed.timetable !== 'object') parsed.timetable = {};
+            if (!Array.isArray(parsed.lessonLogs)) parsed.lessonLogs = [];
+            if (!Array.isArray(parsed.classmates)) parsed.classmates = [];
+            if (!parsed.classmateStatusByDate || typeof parsed.classmateStatusByDate !== 'object') parsed.classmateStatusByDate = {};
+            if (!Array.isArray(parsed.ownAbsences)) parsed.ownAbsences = [];
+            if (!Array.isArray(parsed.homework)) parsed.homework = [];
+            if (!Array.isArray(parsed.exams)) parsed.exams = [];
+            if (!Array.isArray(parsed.holidays)) parsed.holidays = [];
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Fehler beim Laden der App-Daten:', e);
+      }
+      return createInitialDemoData();
+    }
+
+    let appData = loadAppData();
+    let selectedDateStr = getLocalDateStr();
+    let currentActiveTab = 'dashboard';
+    let homeworkFilter = 'open';
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        console.error('Fehler beim Speichern:', e);
+      }
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    }
+
+    function switchTab(tabName) {
+      currentActiveTab = tabName;
+      const views = document.querySelectorAll('main > div > section[id^="view-"]');
+      views.forEach((sec) => {
+        if (sec.id === `view-${tabName}`) {
+          sec.classList.remove('hidden');
+        } else {
+          sec.classList.add('hidden');
+        }
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('tab-active');
+        } else {
+          btn.classList.remove('tab-active');
+        }
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('text-indigo-600', 'font-bold', 'bg-indigo-50');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('text-indigo-600', 'font-bold', 'bg-indigo-50');
+          btn.classList.add('text-slate-500');
+        }
+      });
+
+      renderAll();
+    }
+
+    function updateGlobalStats() {
+      const openHw = appData.homework.filter((h) => !h.done).length;
+      const badge = document.getElementById('sidebar-hw-badge');
+      if (badge) badge.textContent = String(openHw);
+
+      const sickEl = document.getElementById('sidebar-sick-days');
+      if (sickEl) sickEl.textContent = String(appData.ownAbsences.length);
+
+      const grades = appData.exams
+        .map((ex) => parseFloat(ex.grade))
+        .filter((g) => !Number.isNaN(g) && g >= 1 && g <= 6);
+      const avgText = grades.length > 0
+        ? (grades.reduce((sum, g) => sum + g, 0) / grades.length).toFixed(2)
+        : '–';
+
+      const sidebarAvg = document.getElementById('sidebar-avg-grade');
+      if (sidebarAvg) sidebarAvg.textContent = avgText;
+
+      const examsOverall = document.getElementById('exams-overall-avg');
+      if (examsOverall) examsOverall.textContent = avgText;
+    }
+
+    function renderDashboard() {
+      const dateObj = new Date(`${selectedDateStr}T12:00:00`);
+      const formattedLong = Number.isNaN(dateObj.getTime())
+        ? selectedDateStr
+        : dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+      const titleEl = document.getElementById('dash-date-title');
+      if (titleEl) titleEl.textContent = formattedLong;
+
+      const mobileDateEl = document.getElementById('mobile-header-date');
+      if (mobileDateEl) mobileDateEl.textContent = formattedLong;
+
+      const picker = document.getElementById('dash-date-picker');
+      if (picker && picker.value !== selectedDateStr) picker.value = selectedDateStr;
+
+      const ownAbsence = appData.ownAbsences.find((a) => a.date === selectedDateStr);
+      const isSick = Boolean(ownAbsence);
+      const sickBadge = document.getElementById('dash-sick-badge');
+      if (sickBadge) sickBadge.classList.toggle('hidden', !isSick);
+
+      const btnPresent = document.getElementById('btn-status-present');
+      const btnSick = document.getElementById('btn-status-sick');
+      if (btnPresent && btnSick) {
+        if (isSick) {
+          btnPresent.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+          btnSick.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white shadow-xs transition';
+        } else {
+          btnPresent.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white shadow-xs transition';
+          btnSick.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      }
+
+      const reasonBox = document.getElementById('dash-sick-reason-box');
+      const reasonInput = document.getElementById('dash-sick-reason-input');
+      if (reasonBox && reasonInput) {
+        reasonBox.classList.toggle('hidden', !isSick);
+        if (isSick && document.activeElement !== reasonInput) {
+          reasonInput.value = ownAbsence.reason || '';
+        }
+      }
+
+      const lessonsContainer = document.getElementById('dash-lessons-list');
+      if (lessonsContainer) {
+        lessonsContainer.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-500">
+            Für diesen Tag sind noch keine Stunden im Stundenplan hinterlegt. Wechsle in den Tab <strong>Stundenplan</strong>, um deine Stunden einzutragen.
+          </div>
+        `;
+      }
+    }
+
+    function renderTimetable() {
+      const tbody = document.getElementById('timetable-grid-body');
+      if (!tbody) return;
+
+      const legendEl = document.getElementById('timetable-subject-legend');
+      if (legendEl) {
+        if (appData.subjects.length > 0) {
+          legendEl.innerHTML = appData.subjects
+            .map((sub) => {
+              const pal = SUBJECT_COLORS[sub.color] || SUBJECT_COLORS.indigo;
+              return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border ${pal.bg} ${pal.border} ${pal.text} font-semibold text-[11px]"><span class="w-2 h-2 rounded-full ${pal.dot}"></span>${escapeHtml(sub.name)}</span>`;
+            })
+            .join('');
+        } else {
+          legendEl.innerHTML = '';
+        }
+      }
+
+      const slots = Array.isArray(appData.scheduleSlots) && appData.scheduleSlots.length > 0
+        ? appData.scheduleSlots
+        : createDefaultScheduleSlots();
+
+      tbody.innerHTML = slots.map((slot, idx) => {
+        if (slot.kind === 'break') {
+          return `
+            <tr class="bg-amber-50/60">
+              <td class="py-2 px-3 text-center border-r border-slate-200 text-xs font-semibold text-amber-800">
+                <div>${escapeHtml(slot.label)}</div>
+                <div class="text-[10px] font-normal text-amber-700">${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</div>
+              </td>
+              <td colspan="5" class="py-2 px-4 text-xs font-semibold text-amber-800 tracking-wide">
+                Pause (${escapeHtml(slot.start)} – ${escapeHtml(slot.end)})
+              </td>
+            </tr>
+          `;
+        }
+
+        const cells = DAY_NAMES.map((dayName, dayIdx) => {
+          const key = `${dayIdx}-${idx}`;
+          const cell = appData.timetable[key] || {};
+          const subj = appData.subjects.find((s) => s.id === cell.subjectId);
+          const pal = subj ? (SUBJECT_COLORS[subj.color] || SUBJECT_COLORS.indigo) : null;
+          const statusDotMap = {
+            regular: 'bg-emerald-500',
+            substitution: 'bg-amber-500',
+            cancelled: 'bg-rose-500',
+          };
+          const statusDot = statusDotMap[cell.status || 'regular'] || 'bg-emerald-500';
+
+          return `
+            <td class="p-2 border-r last:border-r-0 border-slate-200 align-top h-20">
+              <button type="button" onclick="openSlotModal(${dayIdx}, ${idx})" class="w-full h-full rounded-xl border ${pal ? `${pal.bg} ${pal.border} hover:brightness-95` : 'border-dashed border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40'} p-2 text-left transition flex flex-col justify-between">
+                ${subj
+                  ? `<div class="flex items-center justify-between gap-1"><span class="text-xs font-bold ${pal.text} truncate">${escapeHtml(subj.name)}</span><span class="w-2.5 h-2.5 rounded-full ${statusDot} shrink-0"></span></div><span class="text-[11px] text-slate-600 truncate">${escapeHtml(cell.subRoom || subj.room || '')} ${(cell.subTeacher || subj.teacher) ? '· ' + escapeHtml(cell.subTeacher || subj.teacher) : ''}</span>`
+                  : `<span class="text-[11px] text-slate-400">+ Eintragen</span>`
+                }
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr>
+            <td class="py-2 px-3 text-center border-r border-slate-200 bg-slate-50/60 align-middle">
+              <div class="text-xs font-bold text-slate-800">${escapeHtml(slot.label)}</div>
+              <div class="text-[10px] text-slate-500">${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</div>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSubjects() {
+      const grid = document.getElementById('subjects-grid');
+      if (!grid) return;
+      if (!appData.subjects.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-500">Noch keine Fächer angelegt.</div>`;
+        return;
+      }
+      grid.innerHTML = appData.subjects.map((sub) => {
+        const pal = SUBJECT_COLORS[sub.color] || SUBJECT_COLORS.indigo;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full ${pal.dot}"></span>
+                <h4 class="font-bold text-slate-900 text-base">${escapeHtml(sub.name)}</h4>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${pal.badge}">${escapeHtml(sub.short || '')}</span>
+              </div>
+              <p class="text-xs text-slate-500">
+                ${sub.room ? `Raum: <strong class="text-slate-700">${escapeHtml(sub.room)}</strong>` : 'Kein Raum'}
+                ${sub.teacher ? ` · Lehrer: <strong class="text-slate-700">${escapeHtml(sub.teacher)}</strong>` : ''}
+              </p>
+            </div>
+            <button type="button" onclick="openSubjectModal('${escapeHtml(sub.id)}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600">
+              Bearbeiten
+            </button>
+          </div>
+        `;
+      }).join('');
+      renderLessonLogs();
+    }
+
+    function renderLessonLogs() {
+      const list = document.getElementById('lesson-logs-list');
+      if (!list) return;
+      if (!appData.lessonLogs.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">Noch keine Einträge im Unterrichtstagebuch vorhanden.</p>`;
+        return;
+      }
+      list.innerHTML = appData.lessonLogs.map((log) => `
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
+          <div class="text-xs font-bold text-slate-800">${escapeHtml(log.date || '')}</div>
+          <p class="text-sm text-slate-700 mt-1">${escapeHtml(log.content || '')}</p>
+        </div>
+      `).join('');
+    }
+
+    function renderAttendance() {
+      const label = document.getElementById('att-selected-date-label');
+      if (label) label.textContent = selectedDateStr;
+
+      const ownList = document.getElementById('own-absences-list');
+      if (ownList) {
+        ownList.innerHTML = appData.ownAbsences.length
+          ? appData.ownAbsences.map((a) => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl border border-rose-100 bg-rose-50/50 text-xs">
+                <div><strong class="text-rose-900">${escapeHtml(a.date)}</strong> – ${escapeHtml(a.reason || 'Krank / Fehlend')}</div>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-400">Keine eigenen Fehltage eingetragen.</p>`;
+      }
+
+      const classmatesList = document.getElementById('classmates-list');
+      if (classmatesList) {
+        classmatesList.innerHTML = appData.classmates.length
+          ? appData.classmates.map((c) => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-800">${escapeHtml(c.name)}</span>
+                <span class="text-xs text-slate-400">${escapeHtml(c.note || '')}</span>
+              </div>
+            `).join('')
+          : `<p class="text-xs text-slate-400">Noch keine Klassenkameraden hinzugefügt.</p>`;
+      }
+    }
+
+    function renderHomework() {
+      const subjectSelect = document.getElementById('hw-subject-select');
+      if (subjectSelect) {
+        const previousVal = subjectSelect.value;
+        subjectSelect.innerHTML = appData.subjects.length
+          ? appData.subjects
+              .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`)
+              .join('')
+          : `<option value="">– Allgemein (kein Fach) –</option>`;
+        if (previousVal && Array.from(subjectSelect.options).some((o) => o.value === previousVal)) {
+          subjectSelect.value = previousVal;
+        }
+      }
+
+      const dueInput = document.getElementById('hw-due-input');
+      if (dueInput && !dueInput.value) {
+        dueInput.value = addDaysToStr(selectedDateStr, 1);
+      }
+
+      const list = document.getElementById('homework-list');
+      if (!list) return;
+
+      const filtered = appData.homework.filter((h) => {
+        if (homeworkFilter === 'open') return !h.done;
+        if (homeworkFilter === 'done') return Boolean(h.done);
+        return true;
+      });
+
+      if (!filtered.length) {
+        const emptyMsg = homeworkFilter === 'open'
+          ? 'Keine offenen Hausaufgaben vorhanden.'
+          : homeworkFilter === 'done'
+            ? 'Noch keine erledigten Hausaufgaben vorhanden.'
+            : 'Keine Hausaufgaben vorhanden.';
+        list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-500">${emptyMsg}</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered
+        .map((h) => {
+          const subj = appData.subjects.find((s) => s.id === h.subjectId);
+          const pal = subj ? (SUBJECT_COLORS[subj.color] || SUBJECT_COLORS.indigo) : SUBJECT_COLORS.indigo;
+          return `
+            <div class="p-4 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-3 shadow-2xs">
+              <div class="flex items-start gap-3 min-w-0">
+                <input type="checkbox" ${h.done ? 'checked' : ''} onchange="toggleHomeworkDone('${escapeHtml(h.id)}')" class="mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0" />
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    ${subj ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${pal.badge}">${escapeHtml(subj.name)}</span>` : ''}
+                    <span class="text-sm font-bold ${h.done ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(h.title || '')}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1">Fällig: ${escapeHtml(h.dueDate || '')}</div>
+                </div>
+              </div>
+              <button type="button" onclick="deleteHomework('${escapeHtml(h.id)}')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold shrink-0 transition">
+                Löschen
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function setHomeworkFilter(filter) {
+      homeworkFilter = filter;
+      ['open', 'done', 'all'].forEach((key) => {
+        const btn = document.getElementById(`hw-filter-${key}`);
+        if (!btn) return;
+        if (key === filter) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 transition';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderHomework();
+    }
+
+    function addHomework(event) {
+      if (event) event.preventDefault();
+      const subjectSelect = document.getElementById('hw-subject-select');
+      const titleInput = document.getElementById('hw-title-input');
+      const dueInput = document.getElementById('hw-due-input');
+
+      const title = (titleInput ? titleInput.value : '').trim();
+      const dueDate = (dueInput ? dueInput.value : '').trim() || selectedDateStr;
+      const subjectId = subjectSelect ? subjectSelect.value : '';
+
+      if (!title) {
+        showToast('Bitte gib eine Hausaufgabe ein.', 'amber');
+        return;
+      }
+
+      const newHw = {
+        id: `hw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        subjectId,
+        title,
+        dueDate,
+        done: false,
+      };
+
+      appData.homework.unshift(newHw);
+      saveData();
+      updateGlobalStats();
+      renderHomework();
+      renderDashboard();
+
+      if (titleInput) titleInput.value = '';
+      if (dueInput) dueInput.value = addDaysToStr(selectedDateStr, 1);
+      showToast('Hausaufgabe gespeichert!', 'emerald');
+    }
+
+    function toggleHomeworkDone(hwId) {
+      const item = appData.homework.find((h) => h.id === hwId);
+      if (!item) return;
+      item.done = !item.done;
+      saveData();
+      updateGlobalStats();
+      renderHomework();
+      renderDashboard();
+    }
+
+    function deleteHomework(hwId) {
+      appData.homework = appData.homework.filter((h) => h.id !== hwId);
+      saveData();
+      updateGlobalStats();
+      renderHomework();
+      renderDashboard();
+      showToast('Hausaufgabe gelöscht.', 'amber');
+    }
+
+    function renderExams() {
+      const list = document.getElementById('exams-list');
+      if (!list) return;
+      list.innerHTML = appData.exams.length
+        ? appData.exams.map((ex) => `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-slate-900">${escapeHtml(ex.topic || '')}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(ex.type || '')} · ${escapeHtml(ex.date || '')}</div>
+              </div>
+              <span class="text-sm font-extrabold text-indigo-600">${ex.grade ? escapeHtml(String(ex.grade)) : '–'}</span>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-slate-400">Noch keine Klassenarbeiten oder Noten eingetragen.</p>`;
+    }
+
+    function renderHolidays() {
+      const list = document.getElementById('holidays-list');
+      if (!list) return;
+      list.innerHTML = appData.holidays.length
+        ? appData.holidays.map((h) => `
+            <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/50">
+              <div class="text-sm font-bold text-amber-950">${escapeHtml(h.name || '')}</div>
+              <div class="text-xs text-amber-800 mt-1">${escapeHtml(h.start || '')} bis ${escapeHtml(h.end || '')}</div>
+            </div>
+          `).join('')
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-500">Noch keine Ferien eingetragen.</div>`;
+    }
+
+    function renderAll() {
+      updateGlobalStats();
+      renderDashboard();
+      renderTimetable();
+      renderSubjects();
+      renderAttendance();
+      renderHomework();
+      renderExams();
+      renderHolidays();
+      updateGoogleDriveUI();
+      updateBackupFolderUI();
+    }
+
+    // Hilfsfunktion gegen HTML-Injection bei Nutzereingaben
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Toast-Benachrichtigungen anzeigen
+    function showToast(message, color = 'indigo') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const palette = {
+        indigo: 'bg-indigo-600 text-white',
+        emerald: 'bg-emerald-600 text-white',
+        rose: 'bg-rose-600 text-white',
+        amber: 'bg-amber-500 text-white',
+        sky: 'bg-sky-600 text-white',
+      };
+      const cls = palette[color] || palette.indigo;
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold ${cls} transition-opacity duration-300`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Ordner-Link Einstellungen laden & speichern
+    function loadBackupFolderPref() {
+      try {
+        const raw = localStorage.getItem(BACKUP_FOLDER_PREF_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            url: typeof parsed.url === 'string' ? parsed.url : '',
+            autoLoad: Boolean(parsed.autoLoad),
+          };
+        }
+      } catch (e) {
+        console.error('Fehler beim Laden der Ordner-Einstellungen:', e);
+      }
+      return { url: '', autoLoad: false };
+    }
+
+    function persistBackupFolderPref() {
+      try {
+        localStorage.setItem(BACKUP_FOLDER_PREF_KEY, JSON.stringify(backupFolderPref));
+      } catch (e) {
+        console.error('Fehler beim Speichern der Ordner-Einstellungen:', e);
+      }
+    }
+
+    function updateBackupFolderUI() {
+      const urlInput = document.getElementById('backup-folder-url-input');
+      const autoCheckbox = document.getElementById('backup-folder-auto-checkbox');
+      const badge = document.getElementById('folder-auto-badge');
+      const openLink = document.getElementById('backup-folder-open-link');
+
+      if (urlInput && document.activeElement !== urlInput) {
+        urlInput.value = backupFolderPref.url || '';
+      }
+      if (autoCheckbox) {
+        autoCheckbox.checked = Boolean(backupFolderPref.autoLoad);
+      }
+      if (badge) {
+        if (backupFolderPref.autoLoad && backupFolderPref.url) {
+          badge.textContent = 'Aktiv';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+        } else {
+          badge.textContent = 'Aus';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+        }
+      }
+      if (openLink) {
+        const cleanUrl = (backupFolderPref.url || '').trim();
+        if (cleanUrl && /^https?:\/\//i.test(cleanUrl)) {
+          openLink.href = cleanUrl;
+          openLink.classList.remove('pointer-events-none', 'opacity-50');
+        } else {
+          openLink.href = '#';
+          openLink.classList.add('pointer-events-none', 'opacity-50');
+        }
+      }
+    }
+
+    function saveBackupFolderLink() {
+      const urlInput = document.getElementById('backup-folder-url-input');
+      const rawUrl = (urlInput ? urlInput.value : '').trim();
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+        showToast('Bitte einen gültigen Link mit http:// oder https:// eingeben.', 'rose');
+        return;
+      }
+      backupFolderPref.url = rawUrl;
+      persistBackupFolderPref();
+      updateBackupFolderUI();
+      showToast('Ordner-Link gespeichert.', 'indigo');
+    }
+
+    function toggleBackupFolderAutoLoad(checked) {
+      backupFolderPref.autoLoad = Boolean(checked);
+      persistBackupFolderPref();
+      updateBackupFolderUI();
+      showToast(backupFolderPref.autoLoad ? 'Auto-Laden beim Start aktiviert.' : 'Auto-Laden deaktiviert.', 'indigo');
+    }
+
+    // Versucht, eine JSON-Backup-Datei aus dem hinterlegten Ordner-/Cloud-Link zu laden
+    async function loadBackupFromFolderLink(silent = false) {
+      const urlInput = document.getElementById('backup-folder-url-input');
+      const targetUrl = ((urlInput && urlInput.value.trim()) || backupFolderPref.url || '').trim();
+      if (!targetUrl) {
+        if (!silent) showToast('Bitte zuerst einen Ordner- oder Backup-Link eintragen.', 'amber');
+        return;
+      }
+
+      let fetchUrl = targetUrl;
+      const driveFileMatch = targetUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveFileMatch && driveFileMatch[1]) {
+        fetchUrl = `https://drive.google.com/uc?export=download&id=${driveFileMatch[1]}`;
+      }
+
+      try {
+        const response = await fetch(fetchUrl, { mode: 'cors' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const text = await response.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.subjects)) {
+          throw new Error('Ungültiges Backup-Format');
+        }
+        appData = {
+          ...createInitialDemoData(),
+          ...parsed,
+          scheduleSlots: Array.isArray(parsed.scheduleSlots) && parsed.scheduleSlots.length > 0
+            ? parsed.scheduleSlots
+            : createDefaultScheduleSlots(),
+        };
+        saveData();
+        renderAll();
+        if (!silent) showToast('Backup erfolgreich aus Link geladen!', 'emerald');
+      } catch (err) {
+        console.warn('Automatisches Laden aus Ordner-Link nicht möglich:', err);
+        if (!silent) {
+          showToast('Direktes Laden blockiert (Ordner-Link statt direkter JSON-URL oder CORS). Nutze ggf. JSON-Import.', 'amber');
+        }
+      }
+    }
+
+    // OAuth Token aus URL-Hash verarbeiten, falls vorhanden
+    function consumeOAuthHashToken() {
+      try {
+        const hash = window.location.hash || '';
+        if (!hash.includes('access_token=')) return;
+        const params = new URLSearchParams(hash.replace(/^#/, ''));
+        const token = params.get('access_token');
+        if (token) {
+          gdriveAccessToken = token;
+          localStorage.setItem('schoolplaner_gdrive_token', token);
+          updateGoogleDriveUI();
+          showToast('Google Drive verbunden!', 'emerald');
+        }
+      } catch (e) {
+        console.error('OAuth Hash Fehler:', e);
+      }
+    }
+
+    function updateGoogleDriveUI() {
+      const badge = document.getElementById('gdrive-status-badge');
+      const uploadBtn = document.getElementById('gdrive-upload-btn');
+      const downloadBtn = document.getElementById('gdrive-download-btn');
+      const connected = Boolean(gdriveAccessToken);
+
+      if (badge) {
+        if (connected) {
+          badge.textContent = 'Verbunden';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+        } else {
+          badge.textContent = 'Nicht verbunden';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+        }
+      }
+      if (uploadBtn) uploadBtn.disabled = !connected;
+      if (downloadBtn) downloadBtn.disabled = !connected;
+    }
+
+    function setGoogleDriveErrorHint(message) {
+      const box = document.getElementById('gdrive-error-hint');
+      if (!box) return;
+      if (message) {
+        box.textContent = message;
+        box.classList.remove('hidden');
+      } else {
+        box.textContent = '';
+        box.classList.add('hidden');
+      }
+    }
+
+    function connectGoogleDrive() {
+      setGoogleDriveErrorHint('');
+      const isLocalFile = window.location.protocol === 'file:';
+      if (isLocalFile) {
+        const msg = 'Hinweis: Bei einer lokal geöffneten Datei (file://) blockiert Google die direkte OAuth-Anmeldung („Zugriff blockiert: Autorisierungsfehler“). Du kannst stattdessen unten ein JSON-Backup herunterladen/importieren oder einen Ordner-Link hinterlegen.';
+        setGoogleDriveErrorHint(msg);
+        showToast('Lokale Datei (file://): OAuth wird von Google blockiert.', 'amber');
+        return;
+      }
+
+      try {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+          if (!gdriveTokenClient) {
+            gdriveTokenClient = window.google.accounts.oauth2.initTokenClient({
+              client_id: gdriveClientId,
+              scope: 'https://www.googleapis.com/auth/drive.file',
+              callback: (resp) => {
+                if (resp && resp.access_token) {
+                  gdriveAccessToken = resp.access_token;
+                  localStorage.setItem('schoolplaner_gdrive_token', gdriveAccessToken);
+                  updateGoogleDriveUI();
+                  showToast('Mit Google Drive verbunden!', 'emerald');
+                } else {
+                  setGoogleDriveErrorHint('Autorisierungsfehler bei Google Drive. Bitte nutze den JSON-Export/Import oder einen Ordner-Link.');
+                  showToast('Google-Autorisierung abgebrochen oder blockiert.', 'rose');
+                }
+              },
+            });
+          }
+          gdriveTokenClient.requestAccessToken({ prompt: 'consent' });
+          return;
+        }
+      } catch (e) {
+        console.warn('GIS Token Client nicht verfügbar, nutze Redirect:', e);
+      }
+
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', gdriveClientId);
+      authUrl.searchParams.set('redirect_uri', GDRIVE_OAUTH_REDIRECT_URL);
+      authUrl.searchParams.set('response_type', 'token');
+      authUrl.searchParams.set('scope', 'https://www.googleapis.com/auth/drive.file');
+      authUrl.searchParams.set('flowName', 'GeneralOAuthFlow');
+      window.location.href = authUrl.toString();
+    }
+
+    async function uploadBackupToDrive() {
+      if (!gdriveAccessToken) {
+        showToast('Bitte zuerst mit Google Drive verbinden.', 'amber');
+        return;
+      }
+      try {
+        const metadata = { name: GDRIVE_BACKUP_FILENAME, mimeType: 'application/json' };
+        const boundary = 'schoolplaner_boundary_' + Date.now();
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(appData, null, 2)}\r\n` +
+          `--${boundary}--`;
+
+        const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${gdriveAccessToken}`,
+            'Content-Type': `multipart/related; boundary=${boundary}`,
+          },
+          body,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast('Backup in Google Drive gesichert!', 'emerald');
+      } catch (err) {
+        console.error('Drive Upload fehlgeschlagen:', err);
+        setGoogleDriveErrorHint('Upload zu Google Drive fehlgeschlagen (ggf. Autorisierung abgelaufen oder blockiert).');
+        showToast('Drive-Upload fehlgeschlagen.', 'rose');
+      }
+    }
+
+    async function downloadBackupFromDrive() {
+      if (!gdriveAccessToken) {
+        showToast('Bitte zuerst mit Google Drive verbinden.', 'amber');
+        return;
+      }
+      try {
+        const q = encodeURIComponent(`name='${GDRIVE_BACKUP_FILENAME}' and trashed=false`);
+        const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=createdTime desc&pageSize=1`, {
+          headers: { Authorization: `Bearer ${gdriveAccessToken}` },
+        });
+        if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
+        const listData = await listRes.json();
+        const file = listData.files && listData.files[0];
+        if (!file) {
+          showToast('Kein Backup in Google Drive gefunden.', 'amber');
+          return;
+        }
+        const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${gdriveAccessToken}` },
+        });
+        if (!fileRes.ok) throw new Error(`HTTP ${fileRes.status}`);
+        const imported = await fileRes.json();
+        appData = { ...createInitialDemoData(), ...imported };
+        saveData();
+        renderAll();
+        showToast('Backup aus Google Drive geladen!', 'emerald');
+      } catch (err) {
+        console.error('Drive Download fehlgeschlagen:', err);
+        setGoogleDriveErrorHint('Laden aus Google Drive fehlgeschlagen.');
+        showToast('Drive-Download fehlgeschlagen.', 'rose');
+      }
+    }
+
+    // Daten-Modal öffnen
+    function openDataModal() {
+      setGoogleDriveErrorHint('');
+      updateGoogleDriveUI();
+      updateBackupFolderUI();
+      const modal = document.getElementById('data-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function exportData() {
+      try {
+        const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `schoolplaner-backup-${getLocalDateStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup (JSON) heruntergeladen.', 'emerald');
+      } catch (e) {
+        showToast('Export fehlgeschlagen.', 'rose');
+      }
+    }
+
+    function importData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!parsed || typeof parsed !== 'object') throw new Error('Ungültige JSON-Struktur');
+          appData = {
+            ...createInitialDemoData(),
+            ...parsed,
+            scheduleSlots: Array.isArray(parsed.scheduleSlots) && parsed.scheduleSlots.length > 0
+              ? parsed.scheduleSlots
+              : createDefaultScheduleSlots(),
+          };
+          saveData();
+          renderAll();
+          closeModal('data-modal');
+          showToast('Backup erfolgreich wiederhergestellt!', 'emerald');
+        } catch (err) {
+          showToast('Datei konnte nicht gelesen werden.', 'rose');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetToDemoData() {
+      appData = createInitialDemoData();
+      saveData();
+      renderAll();
+      closeModal('data-modal');
+      showToast('Fächer & Standardzeiten neu geladen.', 'indigo');
+    }
+
+    function clearAllData() {
+      appData = {
+        scheduleSlots: createDefaultScheduleSlots(),
+        subjects: [],
+        timetable: {},
+        lessonLogs: [],
+        classmates: [],
+        classmateStatusByDate: {},
+        ownAbsences: [],
+        homework: [],
+        exams: [],
+        holidays: [],
+      };
+      saveData();
+      renderAll();
+      closeModal('data-modal');
+      showToast('Alle Daten geleert.', 'amber');
+    }
+
+    // Datumssteuerung auf dem Dashboard
+    function addDaysToStr(dateStr, deltaDays) {
+      const base = new Date(`${dateStr}T12:00:00`);
+      if (Number.isNaN(base.getTime())) return getLocalDateStr();
+      base.setDate(base.getDate() + deltaDays);
+      return getLocalDateStr(base);
+    }
+
+    function setSelectedDate(newDateStr) {
+      if (!newDateStr) return;
+      selectedDateStr = newDateStr;
+      renderDashboard();
+      renderAttendance();
+    }
+
+    function changeSelectedDate(deltaDays) {
+      setSelectedDate(addDaysToStr(selectedDateStr, deltaDays));
+    }
+
+    function resetToToday() {
+      setSelectedDate(getLocalDateStr());
+    }
+
+    function toggleMyStatusForSelectedDate(isSick) {
+      const idx = appData.ownAbsences.findIndex((a) => a.date === selectedDateStr);
+      if (isSick) {
+        if (idx === -1) {
+          appData.ownAbsences.push({ date: selectedDateStr, reason: '' });
+        }
+      } else if (idx !== -1) {
+        appData.ownAbsences.splice(idx, 1);
+      }
+      saveData();
+      updateGlobalStats();
+      renderDashboard();
+      renderAttendance();
+    }
+
+    function updateSickReasonForSelectedDate(reason) {
+      const entry = appData.ownAbsences.find((a) => a.date === selectedDateStr);
+      if (entry) {
+        entry.reason = reason.trim();
+        saveData();
+        renderAttendance();
+      }
+    }
+
+    // Stundenplan-Slot Modal öffnen & speichern
+    function applySubjectDefaultsToSlotFields(subjectId, status) {
+      const subj = appData.subjects.find((s) => s.id === subjectId);
+      const subTeacher = document.getElementById('slot-sub-teacher');
+      const subRoom = document.getElementById('slot-sub-room');
+
+      if (status !== 'substitution') {
+        if (subTeacher) subTeacher.value = subj?.teacher || '';
+        if (subRoom) subRoom.value = subj?.room || '';
+      }
+    }
+
+    function toggleSubFields() {
+      const selected = document.querySelector('input[name="slotStatus"]:checked');
+      const status = selected ? selected.value : 'regular';
+      const subBox = document.getElementById('slot-sub-fields');
+      if (subBox) {
+        subBox.classList.toggle('hidden', status !== 'substitution');
+      }
+      const subjectId = document.getElementById('slot-subject-select')?.value || '';
+      applySubjectDefaultsToSlotFields(subjectId, status);
+    }
+
+    function openSlotModal(dayIndex, periodIndex) {
+      const modal = document.getElementById('slot-modal');
+      if (!modal) return;
+
+      const dayName = DAY_NAMES[dayIndex] || 'Tag';
+      const slots = Array.isArray(appData.scheduleSlots) && appData.scheduleSlots.length > 0
+        ? appData.scheduleSlots
+        : createDefaultScheduleSlots();
+      const slotInfo = slots[periodIndex] || { label: `${periodIndex + 1}. Std`, start: '', end: '' };
+
+      const titleEl = document.getElementById('slot-modal-title');
+      if (titleEl) {
+        const timeStr = slotInfo.start && slotInfo.end ? ` (${slotInfo.start}–${slotInfo.end})` : '';
+        titleEl.textContent = `${dayName} – ${slotInfo.label}${timeStr}`;
+      }
+
+      const dayInput = document.getElementById('slot-day-index');
+      const periodInput = document.getElementById('slot-period-index');
+      if (dayInput) dayInput.value = String(dayIndex);
+      if (periodInput) periodInput.value = String(periodIndex);
+
+      const subjectSelect = document.getElementById('slot-subject-select');
+      const key = `${dayIndex}-${periodIndex}`;
+      const existingCell = appData.timetable[key] || {};
+
+      if (subjectSelect) {
+        const options = ['<option value="">– Freistunde / Kein Fach –</option>'].concat(
+          appData.subjects.map((sub) => {
+            const roomPart = sub.room ? ` (${sub.room})` : '';
+            return `<option value="${escapeHtml(sub.id)}">${escapeHtml(sub.name)}${escapeHtml(roomPart)}</option>`;
+          })
+        );
+        subjectSelect.innerHTML = options.join('');
+        subjectSelect.value = existingCell.subjectId || '';
+        subjectSelect.onchange = () => {
+          const currentStatus = document.querySelector('input[name="slotStatus"]:checked')?.value || 'regular';
+          if (currentStatus !== 'substitution') {
+            applySubjectDefaultsToSlotFields(subjectSelect.value, currentStatus);
+          }
+        };
+      }
+
+      const statusVal = existingCell.status || 'regular';
+      const radio = document.querySelector(`input[name="slotStatus"][value="${statusVal}"]`);
+      if (radio) radio.checked = true;
+
+      const subTeacher = document.getElementById('slot-sub-teacher');
+      const subRoom = document.getElementById('slot-sub-room');
+      const subNote = document.getElementById('slot-sub-note');
+      const selectedSubj = appData.subjects.find((s) => s.id === (existingCell.subjectId || ''));
+      if (subTeacher) {
+        subTeacher.value = statusVal === 'substitution'
+          ? (existingCell.subTeacher || '')
+          : (selectedSubj?.teacher || existingCell.subTeacher || '');
+      }
+      if (subRoom) {
+        subRoom.value = statusVal === 'substitution'
+          ? (existingCell.subRoom || '')
+          : (selectedSubj?.room || existingCell.subRoom || '');
+      }
+      if (subNote) subNote.value = existingCell.subNote || '';
+      toggleSubFields();
+
+      const dateHint = document.getElementById('slot-log-date-hint');
+      if (dateHint) dateHint.textContent = selectedDateStr;
+
+      const existingLog = appData.lessonLogs.find(
+        (l) => l.date === selectedDateStr && l.subjectId && l.subjectId === existingCell.subjectId
+      );
+      const topicInput = document.getElementById('slot-topic-input');
+      if (topicInput) topicInput.value = existingLog ? (existingLog.content || '') : '';
+
+      modal.classList.remove('hidden');
+    }
+
+    function saveSlotModal(event) {
+      if (event) event.preventDefault();
+      const dayIndex = parseInt(document.getElementById('slot-day-index')?.value ?? '-1', 10);
+      const periodIndex = parseInt(document.getElementById('slot-period-index')?.value ?? '-1', 10);
+      if (Number.isNaN(dayIndex) || Number.isNaN(periodIndex) || dayIndex < 0 || periodIndex < 0) return;
+
+      const key = `${dayIndex}-${periodIndex}`;
+      const subjectId = document.getElementById('slot-subject-select')?.value || '';
+      const selectedSubj = appData.subjects.find((s) => s.id === subjectId);
+      const status = document.querySelector('input[name="slotStatus"]:checked')?.value || 'regular';
+      const rawSubTeacher = (document.getElementById('slot-sub-teacher')?.value || '').trim();
+      const rawSubRoom = (document.getElementById('slot-sub-room')?.value || '').trim();
+      const subTeacher = status === 'substitution' ? rawSubTeacher : (selectedSubj?.teacher || '');
+      const subRoom = status === 'substitution' ? rawSubRoom : (selectedSubj?.room || '');
+      const subNote = status === 'substitution' ? (document.getElementById('slot-sub-note')?.value || '').trim() : '';
+      const topicText = (document.getElementById('slot-topic-input')?.value || '').trim();
+
+      if (!subjectId && status === 'regular' && !subTeacher && !subRoom && !subNote) {
+        delete appData.timetable[key];
+      } else {
+        appData.timetable[key] = {
+          subjectId,
+          status,
+          subTeacher,
+          subRoom,
+          subNote,
+        };
+      }
+
+      if (topicText) {
+        const existingIdx = appData.lessonLogs.findIndex(
+          (l) => l.date === selectedDateStr && (l.subjectId || '') === subjectId
+        );
+        if (existingIdx !== -1) {
+          appData.lessonLogs[existingIdx].content = topicText;
+          appData.lessonLogs[existingIdx].type = status;
+        } else {
+          appData.lessonLogs.unshift({
+            id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            subjectId,
+            date: selectedDateStr,
+            type: status,
+            content: topicText,
+            absentIds: [],
+          });
+        }
+      }
+
+      saveData();
+      renderAll();
+      closeModal('slot-modal');
+      showToast('Stundenplan-Eintrag gespeichert!', 'emerald');
+    }
+
+    // Initialisierung beim Laden
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedToken = localStorage.getItem('schoolplaner_gdrive_token');
+      if (savedToken) {
+        gdriveAccessToken = savedToken;
+      }
+      consumeOAuthHashToken();
+      updateBackupFolderUI();
+      switchTab('dashboard');
+      if (backupFolderPref.autoLoad && backupFolderPref.url) {
+        loadBackupFromFolderLink(true);
+      }
+    });
+  </script>
+</body>
+</html>
